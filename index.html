@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+  <meta name="theme-color" content="#07111d" />
+  <title>Uwajima 3D Photo</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/cesium@1.123/Build/Cesium/Widgets/widgets.css" />
+  <link rel="preconnect" href="https://images.unsplash.com" />
+  <style>
+    :root { --ink:#f7fbff; --accent:#36d7bd; --panel:rgba(8,19,32,.91); --line:rgba(255,255,255,.14); }
+    * { box-sizing:border-box; } body { margin:0; background:#07111d; color:var(--ink); font-family:-apple-system,BlinkMacSystemFont,"Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif; }
+    #app { position:relative; width:min(100%, 520px); height:100dvh; min-height:580px; margin:auto; overflow:hidden; background:#07111d; }
+    #plateauFrame,#cesium { position:absolute; inset:0; width:100%; height:100%; border:0; } #cesium { display:none; } .cesium-viewer-bottom,.cesium-viewer-toolbar,.cesium-credit-logoContainer { display:none !important; }
+    .topbar { position:absolute; z-index:2; top:max(14px, env(safe-area-inset-top)); left:14px; right:14px; display:flex; align-items:center; justify-content:space-between; pointer-events:none; }
+    .brand,.round { pointer-events:auto; border:1px solid var(--line); background:var(--panel); box-shadow:0 8px 24px rgba(0,0,0,.24); backdrop-filter:blur(12px); }
+    .brand { padding:10px 13px; border-radius:14px; } .brand b { display:block; font-size:13px; letter-spacing:.03em; } .brand span { color:#b9c8d9; font-size:11px; }
+    .round { width:42px; height:42px; border-radius:50%; color:white; font-size:20px; cursor:pointer; }
+    #hint { position:absolute; z-index:2; left:50%; bottom:104px; transform:translateX(-50%); width:max-content; max-width:calc(100% - 32px); padding:9px 12px; border-radius:18px; background:rgba(8,19,32,.82); border:1px solid var(--line); color:#dbe9f7; font-size:12px; text-align:center; transition:opacity .3s; pointer-events:none; }
+    .bubble { display:flex; align-items:center; gap:7px; padding:5px 8px 5px 5px; border:2px solid white; border-radius:24px; background:#fff; box-shadow:0 5px 18px rgba(0,0,0,.38); color:#122033; cursor:pointer; font:600 12px sans-serif; }
+    .bubble img { width:34px; height:34px; border-radius:50%; object-fit:cover; } .bubble .pin { color:#168b78; font-size:15px; }
+    .bottom-nav { position:absolute; z-index:2; left:14px; right:14px; bottom:max(14px, env(safe-area-inset-bottom)); padding:8px; display:flex; gap:8px; border:1px solid var(--line); border-radius:20px; background:var(--panel); backdrop-filter:blur(12px); }
+    .bottom-nav button { flex:1; border:0; border-radius:14px; padding:11px 5px; background:transparent; color:#bdcce0; font-weight:700; font-size:12px; cursor:pointer; } .bottom-nav button.active { background:rgba(54,215,189,.18); color:#76f0db; }
+    .sheet { position:absolute; z-index:5; left:0; right:0; bottom:0; transform:translateY(110%); transition:transform .3s ease; border-radius:26px 26px 0 0; background:#fff; color:#142437; box-shadow:0 -16px 44px rgba(0,0,0,.35); padding:10px 18px calc(25px + env(safe-area-inset-bottom)); max-height:78dvh; overflow:auto; }
+    .sheet.open { transform:translateY(0); } .grab { width:38px; height:4px; border-radius:99px; background:#c4d0da; margin:3px auto 15px; }
+    .sheet-head { display:flex; align-items:center; justify-content:space-between; } .sheet h2 { margin:0; font-size:19px; } .close { border:0; background:#eef3f6; width:32px; height:32px; border-radius:50%; font-size:19px; cursor:pointer; }
+    .sub { margin:7px 0 16px; color:#627487; font-size:13px; } .photos { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; }
+    .photo { overflow:hidden; padding:0; border:3px solid transparent; border-radius:13px; background:#e9eff3; cursor:pointer; text-align:left; } .photo.selected { border-color:#19a990; } .photo img { display:block; width:100%; aspect-ratio:1; object-fit:cover; } .photo small { display:block; padding:6px; font-size:10px; color:#516477; }
+    .selected-card { display:none; margin-top:16px; align-items:center; justify-content:space-between; padding:10px; border-radius:15px; background:#edf7f6; } .selected-card.show { display:flex; } .selected-card img { width:58px; height:58px; object-fit:cover; border-radius:11px; } .selected-card div { flex:1; padding-left:10px; font-size:12px; font-weight:700; } .actions { display:flex; gap:8px; } .icon-action { border:0; width:42px; height:42px; border-radius:50%; background:#123f47; color:#fff; font-size:19px; cursor:pointer; } .icon-action.liked { background:#e94867; }
+    #camera { position:absolute; z-index:8; inset:0; display:none; background:#000; } #camera.open { display:block; } #camera video,#camera .reference { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; } #camera .reference { opacity:.5; pointer-events:none; } .camera-top { position:absolute; z-index:2; top:max(14px, env(safe-area-inset-top)); left:14px; right:14px; display:flex; justify-content:space-between; align-items:center; } .camera-label { padding:8px 11px; border-radius:12px; background:rgba(0,0,0,.58); color:white; font-size:12px; } .camera-bottom { position:absolute; z-index:2; bottom:max(25px, env(safe-area-inset-bottom)); left:0; right:0; display:flex; justify-content:center; align-items:center; gap:38px; } .camera-bottom button { border:0; color:white; background:rgba(0,0,0,.5); border-radius:50%; cursor:pointer; } #capture { width:70px; height:70px; background:#fff; border:6px solid rgba(255,255,255,.5); box-shadow:inset 0 0 0 3px #17222e; } .camera-bottom .small { width:46px; height:46px; font-size:18px; }
+    .mypage { position:absolute; z-index:4; inset:0; padding:84px 18px 105px; transform:translateX(105%); transition:transform .3s; overflow:auto; background:#f3f7f9; color:#162635; } .mypage.open { transform:translateX(0); } .mypage h1 { font-size:23px; margin:0 0 16px; } .history { display:grid; gap:10px; } .history-item { display:flex; align-items:center; gap:12px; padding:10px; background:white; border-radius:14px; box-shadow:0 2px 10px rgba(15,39,58,.08); } .history-item img { width:54px; height:54px; border-radius:10px; object-fit:cover; } .empty { color:#708294; font-size:14px; text-align:center; padding:45px 0; }
+    #loading { position:absolute; z-index:3; left:50%; top:50%; transform:translate(-50%,-50%); padding:10px 14px; border-radius:10px; background:var(--panel); font-size:12px; }
+    .photo-float { position:absolute; z-index:3; display:flex; align-items:center; gap:6px; padding:4px 9px 4px 4px; border:2px solid #fff; border-radius:28px; background:#fff; box-shadow:0 7px 20px rgba(0,0,0,.4); color:#142437; font:700 11px sans-serif; cursor:pointer; }
+    .photo-float img { width:36px; height:36px; border-radius:50%; object-fit:cover; } .photo-float.one { left:17%; top:36%; } .photo-float.two { right:7%; top:52%; } .photo-float.three { left:7%; top:63%; }
+  </style>
+</head>
+<body>
+<main id="app">
+  <iframe id="plateauFrame" title="PLATEAU View 宇和島市 3D都市モデル" src="https://plateauview.mlit.go.jp/?share=01m0wbwvxm35sk4yc97rs7zawb" allow="fullscreen; geolocation"></iframe>
+  <div id="cesium" aria-label="宇和島市のPLATEAU 3D都市モデル"></div><div id="loading">宇和島市のPLATEAU衛星写真と3D都市モデルを読み込み中…</div>
+  <header class="topbar"><div class="brand"><b>Uwajima 3D Photo</b><span>PLATEAU • 愛媛県宇和島市</span></div><button class="round" id="home" aria-label="宇和島中心へ戻る">⌖</button></header>
+  <p id="hint">指1本で回転・2本で移動／拡大。写真バブルをタップ</p>
+  <button class="photo-float one" data-spot="宇和島城下町"><img src="https://images.unsplash.com/photo-1528164344705-47542687000d?auto=format&fit=crop&w=160&q=80" alt="宇和島城下町の投稿写真">● 宇和島城下町</button>
+  <button class="photo-float two" data-spot="きさいや広場"><img src="https://images.unsplash.com/photo-1492571350019-22de08371fd3?auto=format&fit=crop&w=160&q=80" alt="きさいや広場の投稿写真">● きさいや広場</button>
+  <button class="photo-float three" data-spot="伊達博物館周辺"><img src="https://images.unsplash.com/photo-1500534314209-a25ddb2bd429?auto=format&fit=crop&w=160&q=80" alt="伊達博物館周辺の投稿写真">● 伊達博物館周辺</button>
+  <nav class="bottom-nav"><button class="active" id="mapTab">◉ 3Dマップ</button><button id="myTab">♡ マイページ</button></nav>
+  <section class="sheet" id="photoSheet" aria-label="写真を選ぶ"><div class="grab"></div><div class="sheet-head"><h2 id="spotTitle">宇和島城下町の記録</h2><button class="close" data-close="photoSheet" aria-label="閉じる">×</button></div><p class="sub">同じ撮影対象の別アングル・別時間帯</p><div class="photos" id="photoChoices"></div><div class="selected-card" id="selectedCard"><img id="selectedPreview" alt="選んだ参考写真"><div><span id="selectionText">写真を選択しました</span><br><small>比較して投稿できます</small></div><div class="actions"><button class="icon-action" id="cameraButton" aria-label="カメラを起動">⌾</button><button class="icon-action" id="heartButton" aria-label="お気に入りに保存">♡</button></div></div></section>
+  <section class="mypage" id="mypage"><h1>マイページ</h1><div id="history" class="history"><p class="empty">保存した写真はまだありません</p></div></section>
+  <section id="camera" aria-label="カメラ比較撮影"><video id="video" autoplay playsinline muted></video><img class="reference" id="reference" alt="選択した参考写真（50%表示）"><div class="camera-top"><button class="round" id="closeCamera" aria-label="カメラを閉じる">×</button><span class="camera-label">参考写真を50%で重ねて表示中</span></div><div class="camera-bottom"><button class="small" id="flipCamera" aria-label="カメラ切替">↻</button><button id="capture" aria-label="撮影・投稿"></button><span class="camera-label">撮影して投稿</span></div></section>
+</main>
+<script>window.CESIUM_BASE_URL = 'https://cdn.jsdelivr.net/npm/cesium@1.123/Build/Cesium/';</script>
+<script src="https://cdn.jsdelivr.net/npm/cesium@1.123/Build/Cesium/Cesium.js"></script>
+<script>
+  const UW = { lon:132.5604, lat:33.2233, height:1450 };
+  const TILES_URL = 'https://api.plateauview.mlit.go.jp/datacatalog/3dtiles/38203-bldg-lod2-latest/tileset.json';
+  const ORTHO_URL = 'https://tile.plateauview.mlit.go.jp/tiles/plateau-ortho-2023/{z}/{x}/{y}.png';
+  const photos = [
+    { label:'春・午前', author:'miki', url:'https://images.unsplash.com/photo-1528164344705-47542687000d?auto=format&fit=crop&w=480&q=85' },
+    { label:'夏・夕暮れ', author:'ryo', url:'https://images.unsplash.com/photo-1492571350019-22de08371fd3?auto=format&fit=crop&w=480&q=85' },
+    { label:'秋・雨上がり', author:'sora', url:'https://images.unsplash.com/photo-1500534314209-a25ddb2bd429?auto=format&fit=crop&w=480&q=85' }
+  ];
+  let selected = null, stream = null, usingFront = false, viewer;
+  const $ = s => document.querySelector(s);
+  function goHome(){ const frame=$('#plateauFrame'); frame.src=frame.src; }
+  async function init(){
+    $('#plateauFrame').addEventListener('load',()=>$('#loading').remove(),{once:true});
+    return;
+    viewer = new Cesium.Viewer('cesium',{ animation:false, baseLayer:false, baseLayerPicker:false, fullscreenButton:false, geocoder:false, homeButton:false, infoBox:false, navigationHelpButton:false, sceneModePicker:false, selectionIndicator:false, timeline:false, creditContainer:document.createElement('div'), shouldAnimate:true });
+    viewer.scene.globe.show = true; viewer.scene.imageryLayers.removeAll();
+    viewer.scene.imageryLayers.addImageryProvider(new Cesium.UrlTemplateImageryProvider({url:ORTHO_URL,maximumLevel:19,credit:'PLATEAU オルソ画像'}));
+    viewer.scene.globe.depthTestAgainstTerrain = true; viewer.scene.screenSpaceCameraController.minimumZoomDistance = 20; viewer.scene.screenSpaceCameraController.maximumZoomDistance = 12000;
+    goHome();
+    addBubbles();
+    try { const tiles = await Cesium.Cesium3DTileset.fromUrl(TILES_URL,{maximumScreenSpaceError:10}); viewer.scene.primitives.add(tiles); $('#loading').remove(); }
+    catch(e){ $('#loading').textContent='3Dモデルを読み込めませんでした。通信を確認して再読み込みしてください。'; console.error(e); }
+  }
+  function bubbleHtml(photo, title){ return `<button class="bubble" data-spot="${title}"><img src="${photo.url}" alt="${title}"><span class="pin">●</span><span>${title}</span></button>`; }
+  function addBubbles(){
+    const bubbles=[{lon:132.5608,lat:33.2240,h:70,title:'宇和島城下町',photo:photos[0]},{lon:132.5578,lat:33.2224,h:45,title:'きさいや広場',photo:photos[1]},{lon:132.5638,lat:33.2215,h:50,title:'伊達博物館周辺',photo:photos[2]}];
+    bubbles.forEach(b=>viewer.entities.add({position:Cesium.Cartesian3.fromDegrees(b.lon,b.lat,b.h), billboard:{image:b.photo.url,width:46,height:46,verticalOrigin:Cesium.VerticalOrigin.BOTTOM}, label:{text:'●  '+b.title,font:'600 12px sans-serif',showBackground:true,backgroundColor:Cesium.Color.fromCssColorString('#ffffff').withAlpha(.96),fillColor:Cesium.Color.fromCssColorString('#142437'),padding:new Cesium.Cartesian2(9,7),pixelOffset:new Cesium.Cartesian2(0,-58),style:Cesium.LabelStyle.FILL_AND_OUTLINE,outlineWidth:0}}));
+    const handler=new Cesium.ScreenSpaceEventHandler(viewer.scene.canvas); handler.setInputAction(m=>{ const picked=viewer.scene.pick(m.position); if(picked && picked.id && picked.id.label){ openSpot(picked.id.label.text); } },Cesium.ScreenSpaceEventType.LEFT_CLICK);
+  }
+  function svgPin(){ return 'data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="30" height="42"><path d="M15 1C7 1 2 7 2 15c0 11 13 25 13 25s13-14 13-25C28 7 23 1 15 1z" fill="#36d7bd" stroke="white" stroke-width="3"/><circle cx="15" cy="15" r="5" fill="white"/></svg>'); }
+  function openSpot(title){ $('#spotTitle').textContent=title+' の記録'; $('#photoChoices').innerHTML=photos.map((p,i)=>`<button class="photo" data-index="${i}"><img src="${p.url}" alt="${p.label}"><small>${p.label} · ${p.author}</small></button>`).join(''); document.querySelectorAll('.photo').forEach(b=>b.onclick=()=>choosePhoto(+b.dataset.index,b)); $('#photoSheet').classList.add('open'); $('#hint').style.opacity=0; }
+  function choosePhoto(index,button){ selected=photos[index]; document.querySelectorAll('.photo').forEach(x=>x.classList.remove('selected')); button.classList.add('selected'); $('#selectedPreview').src=selected.url; $('#selectionText').textContent=selected.label+' の写真を選択中'; $('#selectedCard').classList.add('show'); }
+  function saveFavorite(){ if(!selected)return; const history=$('#history'); if(history.querySelector('.empty')) history.innerHTML=''; if(!history.querySelector(`[data-url="${selected.url}"]`)){ history.insertAdjacentHTML('afterbegin',`<article class="history-item" data-url="${selected.url}"><img src="${selected.url}" alt="${selected.label}"><div><b>${selected.label}</b><br><small>宇和島市 · お気に入り</small></div></article>`); } $('#heartButton').classList.add('liked'); $('#heartButton').textContent='♥'; }
+  async function startCamera(){ if(!selected)return; $('#reference').src=selected.url; $('#camera').classList.add('open'); try{ if(stream) stream.getTracks().forEach(t=>t.stop()); stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:usingFront?'user':{ideal:'environment'}},audio:false}); $('#video').srcObject=stream; }catch(e){ alert('カメラを利用するには、HTTPS環境でカメラの許可が必要です。'); $('#camera').classList.remove('open'); } }
+  function closeCamera(){ if(stream) stream.getTracks().forEach(t=>t.stop()); stream=null; $('#camera').classList.remove('open'); }
+  function capture(){ const v=$('#video'), c=document.createElement('canvas'); c.width=v.videoWidth; c.height=v.videoHeight; const ctx=c.getContext('2d'); ctx.drawImage(v,0,0); ctx.globalAlpha=.5; ctx.drawImage($('#reference'),0,0,c.width,c.height); const upload=c.toDataURL('image/jpeg',.9); closeCamera(); $('#photoSheet').classList.remove('open'); const post=document.createElement('button'); post.className='photo-float'; post.style.cssText='right:15%;top:46%'; post.innerHTML=`<img src="${upload}" alt="新しい投稿写真">● 新しい投稿`; post.onclick=()=>openSpot('新しい投稿'); $('#app').append(post); $('#hint').textContent='投稿しました。3D空間を自由に操作できます'; $('#hint').style.opacity=1; setTimeout(()=>$('#hint').style.opacity=0,3000); }
+  $('#home').onclick=goHome; $('#cameraButton').onclick=startCamera; $('#heartButton').onclick=saveFavorite; $('#closeCamera').onclick=closeCamera; $('#capture').onclick=capture; $('#flipCamera').onclick=()=>{usingFront=!usingFront;startCamera();}; document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>$('#'+b.dataset.close).classList.remove('open')); document.querySelectorAll('.photo-float').forEach(b=>b.onclick=()=>openSpot(b.dataset.spot));
+  $('#myTab').onclick=()=>{ $('#mypage').classList.add('open'); $('#myTab').classList.add('active'); $('#mapTab').classList.remove('active'); }; $('#mapTab').onclick=()=>{ $('#mypage').classList.remove('open'); $('#mapTab').classList.add('active'); $('#myTab').classList.remove('active'); };
+  init();
+</script>
+</body></html>
